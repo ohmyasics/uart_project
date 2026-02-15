@@ -1,0 +1,14 @@
+# Generated files
+waves/*.out
+waves/*.vcd
+*.vcd
+*.out
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*~
+
+# macOS
+.DS_Store
