@@ -1,0 +1,50 @@
+../tb/uart_tb.sv:310: Warning: Calling system function $random() as a task.
+../tb/uart_tb.sv:310:          The functions return value will be ignored.
+VCD info: dumpfile ../waves/uart.vcd opened for output.
+========================================
+  UART Verification Suite
+========================================
+
+[T01] Reset Test
+[T01] PASS
+
+[T02] TX Basic Test
+[T02] PASS
+
+[T03] RX Basic Test
+[T03] PASS: received 0xa5
+
+[T04] Loopback Basic Test
+[T04] PASS
+
+[T05] Back-to-Back Test
+[T05] PASS: multi_frame=1 checks=8
+
+[T06] Framing Error Test
+[T06] Clean frame OK: 0xaa
+[T06] PASS: frame_error detected
+
+[T07] Random Stream (seed=42, count=20)
+[T07] PASS
+
+[T08] Special Patterns Test
+[T08] PASS
+
+========================================
+  Functional Coverage Report
+========================================
+TX frames:       32
+RX valid bytes:  34
+Frame errors:    1
+Multi-frame:     1
+
+  Data Patterns (valid):
+    0x00: 1  0xFF: 1  0x55: 2  0xAA: 3
+========================================
+Scoreboard:      32 checks
+========================================
+
+========================================
+  Summary: PASS=8  FAIL=0
+  ALL TESTS PASSED
+========================================

@@ -2,42 +2,30 @@
 `default_nettype none
 
 // UART Receiver - 8N1 format
-// Detects start bit, samples 8 data bits, checks stop bit
 module uart_rx #(
-    parameter BAUD_DIV = 5208  // 100MHz / 19200 baud = 5208
+    parameter BAUD_DIV = 5208  // 100MHz / 19200 baud
 )(
     input  wire        clk,
     input  wire        rst_n,
-    input  wire        rx,        // Serial input
+    input  wire        rx,
     output logic [7:0] rx_data,
     output logic       rx_valid,
     output logic       frame_error
 );
 
-    // State machine states
     typedef enum logic [3:0] {
-        IDLE    = 4'd0,
-        START   = 4'd1,
-        DATA_0  = 4'd2,
-        DATA_1  = 4'd3,
-        DATA_2  = 4'd4,
-        DATA_3  = 4'd5,
-        DATA_4  = 4'd6,
-        DATA_5  = 4'd7,
-        DATA_6  = 4'd8,
-        DATA_7  = 4'd9,
-        STOP    = 4'd10
+        IDLE, START, DATA_0, DATA_1, DATA_2, DATA_3,
+        DATA_4, DATA_5, DATA_6, DATA_7, STOP
     } state_t;
 
-    state_t state;
+    state_t state, next_state;
     logic [15:0] baud_cnt;
     logic [7:0]  shift_reg;
     logic        baud_tick;
-    logic        rx_sync;       // Synchronized RX input
-    logic        rx_falling;    // Falling edge detection
-    logic        rx_prev;
+    logic        rx_sync, rx_falling, rx_prev;
+    logic        frame_active;
 
-    // Synchronize RX input (2-stage synchronizer)
+    // RX synchronizer
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             rx_sync <= 1'b1;
@@ -48,16 +36,15 @@ module uart_rx #(
         end
     end
 
-    // Falling edge detection (start bit)
     assign rx_falling = rx_prev && !rx_sync;
+    assign frame_active = (state != IDLE);
 
-    // Baud rate generator - sample at midpoint
+    // Baud generator - sample at midpoint for start, then full baud
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             baud_cnt <= 0;
             baud_tick <= 0;
         end else if (state == START) begin
-            // Wait half baud period to sample at midpoint
             if (baud_cnt == (BAUD_DIV/2) - 1) begin
                 baud_cnt <= 0;
                 baud_tick <= 1;
@@ -65,21 +52,41 @@ module uart_rx #(
                 baud_cnt <= baud_cnt + 1;
                 baud_tick <= 0;
             end
-        end else if (state != IDLE) begin
-            if (baud_cnt == BAUD_DIV - 1) begin
-                baud_cnt <= 0;
-                baud_tick <= 1;
-            end else begin
-                baud_cnt <= baud_cnt + 1;
-                baud_tick <= 0;
-            end
+        end else if (frame_active && baud_cnt == BAUD_DIV - 1) begin
+            baud_cnt <= 0;
+            baud_tick <= 1;
+        end else if (frame_active) begin
+            baud_cnt <= baud_cnt + 1;
+            baud_tick <= 0;
         end else begin
             baud_cnt <= 0;
             baud_tick <= 0;
         end
     end
 
-    // State machine
+    // Next state logic
+    always_comb begin
+        next_state = state;
+        case (state)
+            IDLE:    if (rx_falling) next_state = START;
+            START:   if (baud_tick) begin
+                         if (rx_sync == 1'b0) next_state = DATA_0;
+                         else next_state = IDLE;
+                     end
+            DATA_0:  if (baud_tick) next_state = DATA_1;
+            DATA_1:  if (baud_tick) next_state = DATA_2;
+            DATA_2:  if (baud_tick) next_state = DATA_3;
+            DATA_3:  if (baud_tick) next_state = DATA_4;
+            DATA_4:  if (baud_tick) next_state = DATA_5;
+            DATA_5:  if (baud_tick) next_state = DATA_6;
+            DATA_6:  if (baud_tick) next_state = DATA_7;
+            DATA_7:  if (baud_tick) next_state = STOP;
+            STOP:    if (baud_tick) next_state = IDLE;
+            default: next_state = IDLE;
+        endcase
+    end
+
+    // State register and outputs
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             state <= IDLE;
@@ -88,104 +95,39 @@ module uart_rx #(
             frame_error <= 1'b0;
             shift_reg <= 8'h00;
         end else begin
-            rx_valid <= 1'b0;  // Default: no valid data
+            rx_valid <= 1'b0;
             frame_error <= 1'b0;
-
+            state <= next_state;
+            
             case (state)
-                IDLE: begin
-                    if (rx_falling) begin
-                        state <= START;
-                    end
-                end
-
-                START: begin
-                    if (baud_tick) begin
-                        if (rx_sync == 1'b0)  // Verify start bit
-                            state <= DATA_0;
-                        else
-                            state <= IDLE;  // False start
-                    end
-                end
-
-                DATA_0: begin
-                    if (baud_tick) begin
-                        shift_reg[0] <= rx_sync;
-                        state <= DATA_1;
-                    end
-                end
-
-                DATA_1: begin
-                    if (baud_tick) begin
-                        shift_reg[1] <= rx_sync;
-                        state <= DATA_2;
-                    end
-                end
-
-                DATA_2: begin
-                    if (baud_tick) begin
-                        shift_reg[2] <= rx_sync;
-                        state <= DATA_3;
-                    end
-                end
-
-                DATA_3: begin
-                    if (baud_tick) begin
-                        shift_reg[3] <= rx_sync;
-                        state <= DATA_4;
-                    end
-                end
-
-                DATA_4: begin
-                    if (baud_tick) begin
-                        shift_reg[4] <= rx_sync;
-                        state <= DATA_5;
-                    end
-                end
-
-                DATA_5: begin
-                    if (baud_tick) begin
-                        shift_reg[5] <= rx_sync;
-                        state <= DATA_6;
-                    end
-                end
-
-                DATA_6: begin
-                    if (baud_tick) begin
-                        shift_reg[6] <= rx_sync;
-                        state <= DATA_7;
-                    end
-                end
-
-                DATA_7: begin
-                    if (baud_tick) begin
-                        shift_reg[7] <= rx_sync;
-                        state <= STOP;
-                    end
-                end
-
+                DATA_0: if (baud_tick) shift_reg[0] <= rx_sync;
+                DATA_1: if (baud_tick) shift_reg[1] <= rx_sync;
+                DATA_2: if (baud_tick) shift_reg[2] <= rx_sync;
+                DATA_3: if (baud_tick) shift_reg[3] <= rx_sync;
+                DATA_4: if (baud_tick) shift_reg[4] <= rx_sync;
+                DATA_5: if (baud_tick) shift_reg[5] <= rx_sync;
+                DATA_6: if (baud_tick) shift_reg[6] <= rx_sync;
+                DATA_7: if (baud_tick) shift_reg[7] <= rx_sync;
                 STOP: begin
                     if (baud_tick) begin
                         if (rx_sync == 1'b1) begin
-                            // Valid frame
                             rx_data <= shift_reg;
                             rx_valid <= 1'b1;
                         end else begin
-                            // Framing error - stop bit not high
                             frame_error <= 1'b1;
                         end
-                        state <= IDLE;
                     end
                 end
-
-                default: state <= IDLE;
+                default: ;
             endcase
         end
     end
 
-    // Assertions
+    // Assertion: rx_valid and frame_error mutually exclusive
     always @(posedge clk) begin
-        if (rst_n && rx_valid && frame_error)
+        if (rst_n && rx_valid && frame_error) begin
             $error("ASSERT FAIL: rx_valid and frame_error cannot both be high");
+        end
     end
 
 endmodule
