@@ -95,6 +95,9 @@ Frame errors:    1
 
 ## Changelog
 
+### v1.1 - Feb 16, 2026
+- Added GTKWave save file with pre-configured signals
+
 ### v1.0 - Feb 15, 2026
 - Initial implementation
 - TX and RX modules with FSM

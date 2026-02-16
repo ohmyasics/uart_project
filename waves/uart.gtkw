@@ -1,0 +1,32 @@
+[*]
+[*] GTKWave Analyzer v3.4.0 (w)1999-2022 BSI
+[*] Fri Feb 15 09:42:00 2026
+[*]
+[dumpfile] "waves/uart.vcd"
+[dumpfile_size] 150924
+[savefile] "waves/uart.gtkw"
+[timestart] 0
+[size] 1600 900
+[pos] -1 -1
+*-3.000000 200000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[treeopen] uart_tb.
+[treeopen] uart_tb.dut_rx.
+[treeopen] uart_tb.dut_tx.
+[sst_width] 250
+[signals] 12
+uart_tb.clk
+uart_tb.rst_n
+uart_tb.tx
+uart_tb.rx
+uart_tb.dut_tx.tx_busy
+uart_tb.dut_tx.state
+uart_tb.dut_tx.shift_reg
+uart_tb.dut_rx.rx_valid
+uart_tb.dut_rx.rx_data
+uart_tb.dut_rx.frame_error
+uart_tb.dut_rx.state
+uart_tb.dut_rx.shift_reg
+[pattern_trace] 1
+[pattern_trace2] 1
+[trace_flags] 1018
+[scale] 1.000000e-09
