@@ -18,91 +18,112 @@ Idle (High) | Start (Low) | D0 | D1 | D2 | D3 | D4 | D5 | D6 | D7 | Stop (High) 
 ```
 uart_project/
 ├── rtl/
-│   ├── uart_tx.sv    # Transmitter module with assertions
-│   └── uart_rx.sv    # Receiver module with assertions
+│   ├── uart_tx.sv    # Transmitter with SVA assertions
+│   └── uart_rx.sv    # Receiver with SVA assertions
 ├── tb/
-│   └── uart_tb.sv    # Testbench with scoreboard & coverage
+│   ├── uart_if.sv    # SystemVerilog interface
+│   └── uart_tb.sv    # Testbench with coverage
 ├── docs/
-│   └── testplan.md   # Verification test plan
+│   └── testplan.md
 ├── scripts/
-│   └── Makefile      # Regression runner
-└── waves/            # Simulation output
+│   └── Makefile
+└── waves/
+    └── uart.gtkw     # GTKWave save file
 ```
 
 ## Running Simulation
 
 ```bash
-cd scripts
-make compile
-make regress
-make waves
+cd tb
+iverilog -g2012 -o uart_sim ../rtl/uart_tx.sv ../rtl/uart_rx.sv uart_tb.sv
+vvp uart_sim
 ```
 
-## Modules
+## Module Interfaces
 
 ### uart_tx
-- `tx_en` - Start transmission
-- `tx_data[7:0]` - Data to send
-- `tx_busy` - Transmission in progress
-- `tx` - Serial output
+| Signal | Direction | Description |
+|--------|-----------|-------------|
+| tx_en | input | Start transmission |
+| tx_data[7:0] | input | Data to send |
+| tx_busy | output | Transmission active |
+| tx | output | Serial output line |
 
 ### uart_rx
-- `rx` - Serial input
-- `rx_data[7:0]` - Received data
-- `rx_valid` - Data valid pulse
-- `frame_error` - Stop bit error
-
-## Assertions
-
-| Module | Assertion | Description |
+| Signal | Direction | Description |
 |--------|-----------|-------------|
-| uart_tx | tx_idle_high | TX line high when not busy |
-| uart_rx | rx_valid_exclusive | rx_valid and frame_error mutually exclusive |
+| rx | input | Serial input line |
+| rx_data[7:0] | output | Received byte |
+| rx_valid | output | Valid data pulse |
+| frame_error | output | Stop bit mismatch |
+
+## SystemVerilog Interface
+
+`uart_if.sv` provides:
+- TX and RX driver modports
+- Monitor modport for observation
+- Clocking blocks for cycle-accurate timing
+- Error injection signals for frame_error test
+
+## SVA Assertions (RTL)
+
+| Module | Assertion | Property |
+|--------|-----------|----------|
+| uart_tx | tx_idle_high | TX high when stable in IDLE |
+| uart_tx | tx_en_exclusive | tx_en ignored when busy |
+| uart_rx | rx_valid_exclusive | rx_valid and frame_error never both high |
 
 ## Test Suite
 
 | ID | Test | Description |
 |----|------|-------------|
 | T01 | test_reset | Reset state verification |
-| T02 | test_tx_basic | Single byte transmission |
-| T03 | test_rx_basic | Single byte reception |
-| T04 | test_loopback_basic | TX->RX loopback verification |
-| T05 | test_back_to_back | Multiple consecutive frames |
+| T02 | test_tx_basic | Single byte TX |
+| T03 | test_rx_basic | Manual frame injection |
+| T04 | test_loopback | TX->RX with scoreboard |
+| T05 | test_back_to_back | Consecutive frames |
 | T06 | test_framing_error | Bad stop bit detection |
-| T07 | test_random_stream | Random data verification |
-| T08 | test_special_patterns | 0x00, 0xFF, 0x55, 0xAA patterns |
+| T07 | test_random | Random data stream |
+| T08 | test_special_patterns | Corner case data |
 
 ## Functional Coverage
 
-- TX frame count
-- RX valid byte count
-- Frame error detection
-- Multi-frame sessions
-- Special data patterns (0x00, 0xFF, 0x55, 0xAA)
+| Coverpoint | Description |
+|------------|-------------|
+| TX frames | Total transmissions |
+| TX data patterns | 0x00, 0xFF, 0x55, 0xAA |
+| RX valid bytes | Successful receptions |
+| RX data patterns | Received corner cases |
+| Frame errors | Bad stop bit count |
+| Multi-frame | Back-to-back sequences |
+| tx_en_when_busy | Should stay at 0 |
 
 ## Test Results
 
 ```
 ========================================
   Summary: PASS=8 FAIL=0
-  ALL TESTS PASSED
+  ALL PASSED
 ========================================
-Scoreboard:      32 checks
-TX frames:       32
-RX valid bytes:  34
-Frame errors:    1
+TX: frames=32 00=1 FF=1 55=2 AA=3
+RX: valid=34 err=1 multi=1
+RX data: 00=1 FF=1 55=2 AA=3
+SB: checks=32 errors=0
 ```
 
 ## Changelog
 
+### v1.2 - Mar 15, 2026
+- Added SystemVerilog interface with clocking blocks
+- Expanded functional coverage (TX data patterns)
+- Added SVA-style assertions with proper disable conditions
+- Cleaner testbench structure
+
 ### v1.1 - Feb 16, 2026
-- Added GTKWave save file with pre-configured signals
+- Added GTKWave save file with signal grouping
 
 ### v1.0 - Feb 15, 2026
-- Initial implementation
-- TX and RX modules with FSM
-- 8 directed tests
-- Scoreboard verification
-- Frame error injection and detection
-- Functional coverage counters
-- RTL assertions
+- Initial TX/RX implementation
+- 8 directed tests with scoreboard
+- Frame error injection
+- Basic coverage counters
