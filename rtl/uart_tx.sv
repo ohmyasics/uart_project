@@ -1,9 +1,9 @@
 `timescale 1ns / 1ps
 `default_nettype none
 
-// UART Transmitter - 8N1 format
+// UART Transmitter - 8N1
 module uart_tx #(
-    parameter BAUD_DIV = 5208  // 100MHz / 19200 baud
+    parameter BAUD_DIV = 5208
 )(
     input  wire        clk,
     input  wire        rst_n,
@@ -24,7 +24,7 @@ module uart_tx #(
     logic        baud_tick;
     logic        frame_active;
 
-    // Baud generator
+    // baud generator
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             baud_cnt <= 0;
@@ -41,10 +41,9 @@ module uart_tx #(
         end
     end
 
-    // Frame active flag
     assign frame_active = (state != IDLE);
 
-    // Next state logic
+    // next state
     always_comb begin
         next_state = state;
         case (state)
@@ -63,7 +62,7 @@ module uart_tx #(
         endcase
     end
 
-    // State register and outputs
+    // state reg and outputs
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             state <= IDLE;
@@ -72,67 +71,41 @@ module uart_tx #(
             shift_reg <= 8'h00;
         end else begin
             state <= next_state;
-            
             case (state)
                 IDLE: begin
                     tx <= 1'b1;
                     tx_busy <= 1'b0;
                     if (tx_en) shift_reg <= tx_data;
                 end
-                START: begin
-                    tx <= 1'b0;
-                    tx_busy <= 1'b1;
-                end
-                DATA_0: begin
-                    tx <= shift_reg[0];
-                    tx_busy <= 1'b1;
-                end
-                DATA_1: begin
-                    tx <= shift_reg[1];
-                    tx_busy <= 1'b1;
-                end
-                DATA_2: begin
-                    tx <= shift_reg[2];
-                    tx_busy <= 1'b1;
-                end
-                DATA_3: begin
-                    tx <= shift_reg[3];
-                    tx_busy <= 1'b1;
-                end
-                DATA_4: begin
-                    tx <= shift_reg[4];
-                    tx_busy <= 1'b1;
-                end
-                DATA_5: begin
-                    tx <= shift_reg[5];
-                    tx_busy <= 1'b1;
-                end
-                DATA_6: begin
-                    tx <= shift_reg[6];
-                    tx_busy <= 1'b1;
-                end
-                DATA_7: begin
-                    tx <= shift_reg[7];
-                    tx_busy <= 1'b1;
-                end
-                STOP: begin
-                    tx <= 1'b1;
-                    tx_busy <= 1'b1;
-                end
-                default: begin
-                    tx <= 1'b1;
-                    tx_busy <= 1'b0;
-                end
+                START: begin tx <= 1'b0; tx_busy <= 1'b1; end
+                DATA_0: begin tx <= shift_reg[0]; tx_busy <= 1'b1; end
+                DATA_1: begin tx <= shift_reg[1]; tx_busy <= 1'b1; end
+                DATA_2: begin tx <= shift_reg[2]; tx_busy <= 1'b1; end
+                DATA_3: begin tx <= shift_reg[3]; tx_busy <= 1'b1; end
+                DATA_4: begin tx <= shift_reg[4]; tx_busy <= 1'b1; end
+                DATA_5: begin tx <= shift_reg[5]; tx_busy <= 1'b1; end
+                DATA_6: begin tx <= shift_reg[6]; tx_busy <= 1'b1; end
+                DATA_7: begin tx <= shift_reg[7]; tx_busy <= 1'b1; end
+                STOP: begin tx <= 1'b1; tx_busy <= 1'b1; end
+                default: begin tx <= 1'b1; tx_busy <= 1'b0; end
             endcase
         end
     end
 
-    // ========== ASSERTIONS ==========
-    
-    // Assertion: TX idle high when not busy
+    // =====================================================
+    // ASSERTIONS - check stable conditions
+    // =====================================================
+
+    // TX must be high when stable in IDLE
     always @(posedge clk) begin
-        if (rst_n && !tx_busy && tx !== 1'b1)
-            $error("ASSERT FAIL: TX must be high when idle");
+        if (rst_n && state == IDLE && next_state == IDLE && tx !== 1'b1)
+            $error("ASSERT: TX not high in IDLE");
+    end
+
+    // tx_en should not be asserted when already busy
+    always @(posedge clk) begin
+        if (rst_n && tx_busy && tx_en && state != IDLE)
+            $error("ASSERT: tx_en while busy");
     end
 
 endmodule

@@ -1,9 +1,9 @@
 `timescale 1ns / 1ps
 `default_nettype none
 
-// UART Receiver - 8N1 format
+// UART Receiver - 8N1
 module uart_rx #(
-    parameter BAUD_DIV = 5208  // 100MHz / 19200 baud
+    parameter BAUD_DIV = 5208
 )(
     input  wire        clk,
     input  wire        rst_n,
@@ -25,7 +25,7 @@ module uart_rx #(
     logic        rx_sync, rx_falling, rx_prev;
     logic        frame_active;
 
-    // RX synchronizer
+    // rx synchronizer
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             rx_sync <= 1'b1;
@@ -39,7 +39,7 @@ module uart_rx #(
     assign rx_falling = rx_prev && !rx_sync;
     assign frame_active = (state != IDLE);
 
-    // Baud generator - sample at midpoint for start, then full baud
+    // baud generator
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             baud_cnt <= 0;
@@ -64,7 +64,7 @@ module uart_rx #(
         end
     end
 
-    // Next state logic
+    // next state
     always_comb begin
         next_state = state;
         case (state)
@@ -86,7 +86,7 @@ module uart_rx #(
         endcase
     end
 
-    // State register and outputs
+    // state reg and outputs
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             state <= IDLE;
@@ -98,7 +98,6 @@ module uart_rx #(
             rx_valid <= 1'b0;
             frame_error <= 1'b0;
             state <= next_state;
-            
             case (state)
                 DATA_0: if (baud_tick) shift_reg[0] <= rx_sync;
                 DATA_1: if (baud_tick) shift_reg[1] <= rx_sync;
@@ -123,11 +122,14 @@ module uart_rx #(
         end
     end
 
-    // Assertion: rx_valid and frame_error mutually exclusive
+    // =====================================================
+    // ASSERTIONS - check stable conditions
+    // =====================================================
+
+    // rx_valid and frame_error mutually exclusive
     always @(posedge clk) begin
-        if (rst_n && rx_valid && frame_error) begin
-            $error("ASSERT FAIL: rx_valid and frame_error cannot both be high");
-        end
+        if (rst_n && rx_valid && frame_error)
+            $error("ASSERT: rx_valid and frame_error both set");
     end
 
 endmodule
