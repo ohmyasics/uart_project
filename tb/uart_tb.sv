@@ -163,6 +163,7 @@ module uart_tb();
         tx_data = data;
         tx_en = 1;
         @(posedge clk);
+        #1;
         tx_en = 0;
         sb_push(data);
         repeat(BAUD_DIV * 12) @(posedge clk);

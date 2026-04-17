@@ -2,6 +2,23 @@
 
 UART transmitter and receiver implementation in SystemVerilog with verification suite.
 
+## Why This Repo Exists
+
+This repo is a compact verification example around a familiar serial protocol. It keeps the RTL small enough to review quickly, while the testbench still covers the work that matters: protocol stimulus, loopback checking, scoreboarding, frame-error injection, coverage counters, repeatable regressions, and CI.
+
+## Current Regression Snapshot
+
+Last checked with Icarus Verilog 11.0:
+
+| Area | Result |
+|------|--------|
+| Directed tests | Reset, TX, RX, loopback, back-to-back, framing error |
+| Random tests | 20 generated frames |
+| Scoreboard | 32 checks, 0 errors |
+| Regression | PASS=8 FAIL=0 |
+
+Full notes are in [`reports/regression_summary.md`](reports/regression_summary.md).
+
 ## Frame Format (8N1)
 
 ```
@@ -37,6 +54,13 @@ uart_project/
 cd tb
 iverilog -g2012 -o uart_sim ../rtl/uart_tx.sv ../rtl/uart_rx.sv uart_tb.sv
 vvp uart_sim
+```
+
+Or use the Makefile:
+
+```bash
+cd scripts
+make ci
 ```
 
 ## Module Interfaces
